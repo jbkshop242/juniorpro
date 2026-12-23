@@ -156,3 +156,7 @@ table.t tr.click:hover td{background:#F7FAFA}
   body.printing{background:#fff}
   #print .sheet{box-shadow:none;max-width:none;padding:0;min-height:calc(297mm - 30mm);border-radius:0}
 }
+
+/* ---------- étape 2 */
+.prow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.4fr) 40px;gap:10px;align-items:end}
+@media (max-width:640px){.prow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px}.prow>label:first-child{grid-column:1/-1}}

@@ -269,9 +269,9 @@ async function seedDefaults() {
    COQUILLE DE L'APPLICATION
    ========================================================= */
 const NAV = [
-  ['Général', [['accueil', 'Accueil'], ['agenda', 'Agenda', 2]]],
+  ['Général', [['accueil', 'Accueil'], ['agenda', 'Agenda']]],
   ['Médecine générale', [['patients', 'Dossiers patients'], ['ordo', 'Ordonnances'], ['certifs', 'Certificats'], ['bilan', 'Bilans']]],
-  ['Médecine du travail', [['societes', 'Sociétés', 2], ['salaries', 'Salariés', 2], ['visites', 'Visites médicales', 2], ['atmp', 'Accidents & MP', 2], ['lieux', 'Visites des lieux', 2]]],
+  ['Médecine du travail', [['societes', 'Sociétés'], ['salaries', 'Salariés'], ['visites', 'Visites médicales'], ['atmp', 'Accidents & MP'], ['lieux', 'Visites des lieux']]],
   ['Santé publique', [['sensib', 'Sensibilisations', 3], ['stats', 'Statistiques', 3], ['rapports', 'Rapports', 3]]],
   ['Gestion', [['compta', 'Comptabilité', 3], ['reglages', 'Réglages']]],
 ];
@@ -313,7 +313,9 @@ function render() {
   if (!MK || !$('#main')) return;
   const r = parseHash();
   (ROUTES[r.name] || ROUTES.accueil)($('#main'), r);
-  $$('nav.side a').forEach((a) => a.classList.toggle('on', a.dataset.nav === (r.name === 'patient' || r.name === 'consult' ? 'patients' : r.name === 'certif' ? 'certifs' : r.name === 'bientot' ? r.id : r.name)));
+  const c = r.name === 'consult' ? (Data.get(r.id) || {}) : {};
+  const key = { patient: 'patients', consult: c.mt || r.q.get('mt') ? 'visites' : 'patients', certif: 'certifs', societe: 'societes', bientot: r.id }[r.name] || r.name;
+  $$('nav.side a').forEach((a) => a.classList.toggle('on', a.dataset.nav === key));
 }
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 
@@ -326,6 +328,11 @@ ROUTES.accueil = async (m) => {
   const s = Data.settings();
   const tile = (href, icon, label, step) => `<a class="tile" href="${href}">${I[icon]}${label}${step ? `<span class="soon">Étape ${step}</span>` : ''}</a>`;
   const soon = (id, icon) => tile('#/bientot/' + id, icon, SOON[id][0], SOON[id][1]);
+  const todo = agendaItems(t).map((it) => `<div style="padding:8px 0;border-top:1px solid #EDF3F2">${it.debut ? `<b>${esc(it.debut)}</b> · ` : ''}${it.href ? `<a href="${it.href}">${esc(it.titre)}</a>` : esc(it.titre)}${it.lieu ? ` <span class="muted small">· ${esc(it.lieu)}</span>` : ''}</div>`);
+  const lateMT = Data.list('patient').filter((p) => p.trav && p.trav.societeId && (dueOf(p).date || '9') < t).length;
+  if (lateMT) todo.push(`<div style="padding:8px 0;border-top:1px solid #EDF3F2"><a href="#/visites"><b style="color:var(--bad)">${lateMT} visite(s) médicale(s) en retard</b></a></div>`);
+  const openLieux = Data.list('visitelieu').filter((x) => x.suivi !== 'Appliqué' && x.echeance && x.echeance <= t).length;
+  if (openLieux) todo.push(`<div style="padding:8px 0;border-top:1px solid #EDF3F2"><a href="#/lieux"><b style="color:var(--warn)">${openLieux} recommandation(s) de visite des lieux à vérifier</b></a></div>`);
   m.innerHTML = `
     ${!lb || Date.now() - lb > 7 * 864e5 ? `<div class="banner"><span>${lb ? 'Dernière sauvegarde il y a plus de 7 jours.' : 'Vous n’avez encore fait aucune sauvegarde.'} Une sauvegarde protège vos données si l’appareil est perdu.</span><button class="btn sm" id="bk">Sauvegarder maintenant</button></div>` : ''}
     ${!Sync.configured() ? `<div class="banner" style="background:var(--brand-lt);color:var(--brand-dk)"><span>La synchronisation entre votre PC et votre téléphone n’est pas encore activée.</span><a class="btn sm" href="#/reglages">L’activer</a></div>` : ''}
@@ -338,13 +345,14 @@ ROUTES.accueil = async (m) => {
       <div class="card" style="margin:0"><div class="muted small">Certificats ce mois</div><div style="font:800 30px Manrope,Inter,system-ui,sans-serif">${Data.list('certif').filter((c) => (c.date || '').startsWith(mo)).length}</div></div>
     </div>
     <h2 class="gtitle">Médecine générale</h2>
-    <div class="tiles">${tile('#/patients', 'patients', 'Dossiers patients')}${tile('#/ordo/new', 'ordo', 'Ordonnances')}${tile('#/certifs', 'certif', 'Certificats')}${tile('#/bilan/new', 'bilan', 'Bilans (examens)')}${soon('agenda', 'agenda')}</div>
+    <div class="tiles">${tile('#/patients', 'patients', 'Dossiers patients')}${tile('#/ordo/new', 'ordo', 'Ordonnances')}${tile('#/certifs', 'certif', 'Certificats')}${tile('#/bilan/new', 'bilan', 'Bilans (examens)')}${tile('#/agenda', 'agenda', 'Agenda')}</div>
     <h2 class="gtitle">Médecine du travail</h2>
-    <div class="tiles">${soon('societes', 'societes')}${soon('salaries', 'salaries')}${soon('visites', 'visites')}${soon('atmp', 'atmp')}${soon('lieux', 'lieux')}</div>
+    <div class="tiles">${tile('#/societes', 'societes', 'Sociétés')}${tile('#/salaries', 'salaries', 'Salariés')}${tile('#/visites', 'visites', 'Visites médicales')}${tile('#/atmp', 'atmp', 'Accidents & maladies pro.')}${tile('#/lieux', 'lieux', 'Visites des lieux')}</div>
     <h2 class="gtitle">Santé publique</h2>
     <div class="tiles">${soon('sensib', 'sensib')}${soon('stats', 'stats')}${soon('rapports', 'rapports')}</div>
     <h2 class="gtitle">Gestion</h2>
     <div class="tiles">${soon('compta', 'compta')}${tile('#/reglages', 'reglages', 'Réglages, sauvegarde & synchro')}</div>
+    ${todo.length ? `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Aujourd’hui et à faire</h2><a class="btn sm" href="#/agenda">Agenda</a></div>${todo.join('')}</div>` : ''}
     ${today.length ? `<div class="card"><h2>Consultations du jour</h2>${consultTable(today)}</div>` : ''}`;
   const bk = $('#bk', m); if (bk) bk.onclick = async () => { const n = await Backup.exportFile(); toast(`Sauvegarde créée (${n} éléments). Rangez le fichier en lieu sûr.`); render(); };
 };
@@ -387,15 +395,16 @@ ROUTES.patients = (m, r) => {
 /* ---------- Dossier patient */
 ROUTES.patient = (m, r) => {
   const isNew = r.id === 'new';
-  const p = isNew ? { lieu: lieux()[0], nationalite: 'Congolaise' } : Data.get(r.id);
+  const p = isNew ? { lieu: lieux()[0], nationalite: 'Congolaise', trav: { societeId: r.q.get('soc') || '' } } : Data.get(r.id);
   if (!p) { m.innerHTML = '<div class="empty">Dossier introuvable.</div>'; return; }
+  const tr = p.trav || {};
   const cs = isNew ? [] : consultsOf(p.id);
   const docs = isNew ? [] : docsOf(p.id);
   const lastC = cs[0];
   const lastTA = (cs.find((c) => c.const && c.const.ta) || {}).const;
   m.innerHTML = `<div class="page-head"><div><div class="crumb"><a href="#/patients">Dossiers patients</a> / ${isNew ? 'Nouveau' : esc(p.num)}</div><h1>${isNew ? 'Nouveau patient' : esc(fullName(p))}</h1>
       ${!isNew && p.ant && p.ant.allergies ? `<span class="pill bad" style="margin-top:6px">Allergie : ${esc(p.ant.allergies)}</span>` : ''}</div>
-    ${isNew ? '' : `<div class="actions"><a class="btn" href="#/ordo/new?p=${p.id}">Ordonnance</a><a class="btn" href="#/certifs?p=${p.id}">Certificat</a><a class="btn" href="#/bilan/new?p=${p.id}">Bilan</a><a class="btn pri" href="#/consult/new?p=${p.id}">+ Consultation</a></div>`}</div>
+    ${isNew ? '' : `<div class="actions"><a class="btn" href="#/ordo/new?p=${p.id}">Ordonnance</a><a class="btn" href="#/certifs?p=${p.id}">Certificat</a><a class="btn" href="#/bilan/new?p=${p.id}">Bilan</a>${tr.societeId ? `<a class="btn pri" href="#/consult/new?p=${p.id}&mt=1">+ Visite médicale</a>` : ''}<a class="btn pri" href="#/consult/new?p=${p.id}">+ Consultation</a></div>`}</div>
     <form class="card" id="pf"><h2>État civil</h2>
       <div class="grid">
         ${FS('Lieu de consultation', 'lieu', p.lieu, [...new Set([...lieux(), p.lieu].filter(Boolean))])}
@@ -408,16 +417,22 @@ ROUTES.patient = (m, r) => {
         ${F('Nationalité', 'nationalite', p.nationalite)}${F('Personne à prévenir', 'contact', p.contact)}
         ${FS('Groupe sanguin', 'groupe', p.groupe, ['', 'O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'])}${F('Assurance / prise en charge', 'assurance', p.assurance)}
       </div>
+      <fieldset class="box" style="margin-top:14px"><legend>Médecine du travail (salarié d’une société suivie)</legend><div class="grid">
+        <label class="f">Société<select name="trav.societeId" id="pSoc">${societeOptions(tr.societeId)}</select></label>
+        <label class="f">Poste<select name="trav.posteId" id="pPoste">${posteOptions(tr.societeId, tr.posteId)}</select></label>
+        ${F('Matricule', 'trav.matricule', tr.matricule)}${F('Date d’embauche', 'trav.embauche', tr.embauche, 'type="date"')}</div></fieldset>
       <div class="actions" style="margin-top:14px">${isNew ? '' : '<button type="button" class="btn danger" id="delP">Supprimer le dossier</button>'}<button class="btn pri">${isNew ? 'Créer le dossier' : 'Enregistrer l’état civil'}</button></div>
     </form>
     ${isNew ? '' : `<div class="card dark"><div class="row" style="justify-content:space-between;margin-bottom:12px"><div><h2 style="margin:0">Continuité du dossier</h2><div class="small" style="color:var(--navtx)">${cs.length ? `${cs.length} consultation(s) · première le ${fmtDate(cs[cs.length - 1].date)}` : 'Aucune consultation pour l’instant'}</div></div></div>
       <div class="kv" style="margin-bottom:12px"><div><small>Antécédents médicaux</small>${esc((p.ant && p.ant.medicaux) || '—')}</div><div><small>Dernier diagnostic</small>${esc((lastC && lastC.diagnostic) || '—')}</div><div><small>Dernière TA</small>${esc((lastTA && lastTA.ta) || '—')}</div><div><small>Dernier traitement</small>${esc(((lastC && lastC.traitement) || '—').split('\n')[0])}</div></div>
-      <div class="timeline">${cs.map((c) => `<div class="it" data-go="#/consult/${c.id}"><span style="width:100px;color:var(--navtx)">${fmtDate(c.date)}</span><span style="flex:1 1 280px"><b>${esc(c.motif || 'Consultation')}</b>${c.diagnostic ? ' — ' + esc(c.diagnostic) : ''}</span><span style="color:#7EE0D3">Ouvrir</span></div>`).join('')}</div>
+      <div class="timeline">${cs.map((c) => `<div class="it" data-go="#/consult/${c.id}"><span style="width:100px;color:var(--navtx)">${fmtDate(c.date)}</span><span style="flex:1 1 280px"><b>${esc(c.mt ? c.visiteType || 'Visite médicale' : c.motif || 'Consultation')}</b>${c.mt && c.aptitude ? ' — ' + esc(c.aptitude) : c.diagnostic ? ' — ' + esc(c.diagnostic) : ''}</span><span style="color:#7EE0D3">Ouvrir</span></div>`).join('')}</div>
       <form id="nf" style="margin-top:12px"><label class="f" style="color:#fff">Note d’évolution (suite du dossier)<textarea name="notes" rows="2" style="background:var(--nav2);border-color:#2A6560;color:#fff">${esc(p.notes)}</textarea></label><div class="actions" style="margin-top:8px"><button class="btn sm">Enregistrer la note</button></div></form>
     </div>
     <div class="card"><h2>Documents</h2>${docs.length ? `<div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Document</th><th></th></tr></thead><tbody>${docs.map((d) => `<tr class="click" data-href="#/${d._k === 'certif' ? 'certif' : d._k}/${d.id}"><td>${fmtDate(d.date)}</td><td>${d._k === 'ordo' ? 'Ordonnance' : d._k === 'bilan' ? 'Demande d’examens' : esc(d.title || 'Certificat') + ' · ' + esc(d.num || '')}</td><td><a href="#/${d._k === 'certif' ? 'certif' : d._k}/${d.id}">Ouvrir</a></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Aucun document.</div>'}</div>`}`;
   const f = $('#pf');
   f.dob.oninput = () => { $('#ageBox').textContent = ageOf(f.dob.value) || '—'; };
+  $('#pSoc').onchange = (e) => { $('#pPoste').innerHTML = posteOptions(e.target.value, ''); };
+  $('#pPoste').onchange = (e) => { const po = posteOf($('#pSoc').value, e.target.value); if (po && !f.profession.value) f.profession.value = po.nom; };
   f.onsubmit = async (e) => {
     e.preventDefault();
     const v = readForm(f);
@@ -448,11 +463,23 @@ ROUTES.consult = (m, r) => {
   if (!p) { m.innerHTML = '<div class="empty">Patient introuvable. <a href="#/patients">Retour</a></div>'; return; }
   const a = isNew ? (p.ant || {}) : (c.ant || p.ant || {});
   const g = a.gyneco || {};
+  const isMT = !!(c.mt || r.q.get('mt'));
+  const ptr = p.trav || {};
+  if (isNew && isMT) {
+    const po = posteOf(ptr.societeId, ptr.posteId); const so = Data.get(ptr.societeId);
+    Object.assign(c, { mt: true, visiteType: visitesOf(p.id).length ? 'Visite périodique' : "Visite d'embauche", societeId: ptr.societeId || '', posteId: ptr.posteId || '', expositions: [...((po && po.expositions) || [])], lieu: so ? 'Infirmerie ' + so.nom : '' });
+    c.motif = c.visiteType;
+  }
+  let nextTouched = !!c.prochaine;
   let expos = [...(c.expositions || [])];
   const linked = Data.list('ordo').concat(Data.list('bilan'), Data.list('certif')).filter((d) => d.consultId === c.id);
   m.innerHTML = `<div class="page-head"><div><div class="crumb"><a href="#/patient/${p.id}">${esc(fullName(p))}</a> / ${isNew ? 'Nouvelle consultation' : 'Consultation du ' + fmtDate(c.date)}</div>
-      <h1>${isNew ? 'Nouvelle consultation' : 'Consultation'}</h1><div class="muted small">${esc([ageOf(p.dob, c.date), p.sexe, p.profession, p.num].filter(Boolean).join(' · '))}</div></div></div>
+      <h1>${isMT ? 'Visite médicale du travail' : isNew ? 'Nouvelle consultation' : 'Consultation'}</h1><div class="muted small">${esc([ageOf(p.dob, c.date), p.sexe, p.profession, p.num].filter(Boolean).join(' · '))}</div></div></div>
     <form id="cf">
+    ${isMT ? `<div class="card" style="border:2px solid var(--brand)"><h2>Visite médicale du travail</h2>
+      <div class="tabs" id="vtype">${VTYPES.map((t) => `<button type="button" data-t="${esc(t)}" class="${t === c.visiteType ? 'on' : ''}">${esc(t)}</button>`).join('')}</div><input type="hidden" name="visiteType" value="${esc(c.visiteType)}">
+      <div class="grid lg"><label class="f">Société<select name="societeId" id="mtSoc">${societeOptions(c.societeId)}</select></label><label class="f">Poste<select name="posteId" id="mtPoste">${posteOptions(c.societeId, c.posteId)}</select></label></div>
+      <p class="small muted" style="margin-bottom:0">Les expositions du poste sont reprises automatiquement dans la partie 3.</p></div>` : ''}
     <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">1. Consultation du jour</h2></div>
       <div class="grid" style="margin-top:12px">${F('Date', 'date', c.date, 'type="date" required')}${FS('Lieu de consultation', 'lieu', c.lieu || p.lieu, [...new Set([...lieux(), c.lieu || p.lieu].filter(Boolean))])}</div>
       <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">${F('Motif de consultation', 'motif', c.motif)}${FT('Histoire de la maladie', 'hdm', c.hdm, 4)}</div></div>
@@ -479,12 +506,15 @@ ROUTES.consult = (m, r) => {
       <div class="grid lg" style="margin-top:12px"><label class="f">Diagnostic retenu (compté dans les statistiques)<input name="diagnostic" list="diags" value="${esc(c.diagnostic)}" placeholder="Choisir ou écrire"></label>${F('Diagnostics associés', 'diagAssocies', c.diagAssocies)}</div>
       <datalist id="diags">${[...new Set([...DIAGS, ...Data.list('consult').map((x) => x.diagnostic).filter(Boolean)])].map((d) => `<option value="${esc(d)}">`).join('')}</datalist></div>
 
+    ${isMT ? `<div class="card" style="border:2px solid var(--brand)"><h2>Avis d’aptitude au poste</h2>
+      <div class="grid">${APTS.map((x) => `<label class="chk" style="border:1px solid var(--line2);border-radius:10px;padding:8px 12px"><input type="radio" name="aptitude" value="${esc(x)}" ${c.aptitude === x ? 'checked' : ''}>${esc(x)}</label>`).join('')}</div>
+      <div class="grid lg" style="margin-top:12px">${FT('Restrictions et recommandations à l’employeur', 'restrictions', c.restrictions, 3)}<div style="display:flex;flex-direction:column;gap:6px">${F('Prochaine visite', 'prochaine', c.prochaine, 'type="date" id="nextV"')}<span class="small muted" id="nextHint"></span></div></div></div>` : ''}
     <div class="card"><h2>6. Conduite à tenir</h2>
       <div class="grid lg">${FT('Bilan demandé', 'bilanTxt', c.bilanTxt, 3, 'placeholder="Examens demandés (le bouton « Bilan » permet de les cocher et d’imprimer la demande)"')}${FT('Traitement (un médicament par ligne : médicament : posologie)', 'traitement', c.traitement, 3)}</div>
       <div class="grid lg" style="margin-top:12px">${F('Conseils et éducation', 'conseils', c.conseils)}${F('Prochain rendez-vous', 'rdv', c.rdv, 'type="date"')}${F('Orientation / référence', 'orientation', c.orientation, 'placeholder="Cardiologue, hôpital…"')}</div>
       ${linked.length ? `<div style="margin-top:14px" class="small muted">Documents liés : ${linked.map((d) => `<a href="#/${d.lignes ? 'ordo' : d.examens ? 'bilan' : 'certif'}/${d.id}">${d.lignes ? 'Ordonnance' : d.examens ? 'Demande d’examens' : esc(d.title || 'Certificat')}</a>`).join(' · ')}</div>` : ''}
       <div class="actions" style="margin-top:16px">${isNew ? '' : '<button type="button" class="btn danger" id="delC">Supprimer</button>'}
-        <button type="button" class="btn" data-after="bilan">Enregistrer + bilan</button><button type="button" class="btn" data-after="certif">Enregistrer + certificat</button><button type="button" class="btn" data-after="ordo">Enregistrer + ordonnance</button><button class="btn pri">Enregistrer la consultation</button></div></div>
+        ${isMT ? '<button type="button" class="btn" data-after="apt">Enregistrer + fiche d’aptitude</button>' : ''}<button type="button" class="btn" data-after="bilan">Enregistrer + bilan</button><button type="button" class="btn" data-after="certif">Enregistrer + certificat</button><button type="button" class="btn" data-after="ordo">Enregistrer + ordonnance</button><button class="btn pri">Enregistrer la consultation</button></div></div>
     </form>`;
   const f = $('#cf');
   const drawEx = () => { $('#exChips').innerHTML = expos.length ? expos.map((x, i) => `<span class="chip">${esc(x)}<button type="button" data-i="${i}" aria-label="Retirer ${esc(x)}">×</button></span>`).join('') : '<span class="muted small">Aucune exposition notée</span>'; };
@@ -493,6 +523,21 @@ ROUTES.consult = (m, r) => {
   $('#exChips').onclick = (e) => { const b = e.target.closest('button'); if (b) { expos.splice(+b.dataset.i, 1); drawEx(); } };
   const imc = () => { const w = parseFloat(String(f['const.poids'].value).replace(',', '.')), h = parseFloat(String(f['const.taille'].value).replace(',', '.')) / 100; $('#imc').textContent = w && h ? (w / (h * h)).toFixed(1).replace('.', ',') : '—'; };
   f['const.poids'].oninput = imc; f['const.taille'].oninput = imc; imc();
+  if (isMT) {
+    const calcNext = () => {
+      const po = posteOf(f.societeId.value, f.posteId.value);
+      const per = po ? Number(po.periodicite || 12) : 12;
+      const auto = /embauche|périodique/i.test(f.visiteType.value) ? addMonths(f.date.value, per) : '';
+      $('#nextHint').textContent = auto ? `Calculée : ${po ? 'poste ' + po.nom + ', ' : ''}visite tous les ${per} mois` : 'À fixer selon la situation';
+      if (!nextTouched && auto) f.prochaine.value = auto;
+    };
+    $('#vtype').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; f.visiteType.value = b.dataset.t; $$('#vtype button').forEach((x) => x.classList.toggle('on', x === b)); if (!f.motif.value || VTYPES.includes(f.motif.value)) f.motif.value = b.dataset.t; calcNext(); };
+    $('#mtSoc').onchange = (e) => { $('#mtPoste').innerHTML = posteOptions(e.target.value, ''); calcNext(); };
+    $('#mtPoste').onchange = () => { const po = posteOf(f.societeId.value, f.posteId.value); if (po) { for (const x of po.expositions || []) if (!expos.includes(x)) expos.push(x); drawEx(); } calcNext(); };
+    f.date.addEventListener('change', calcNext);
+    f.prochaine.oninput = () => { nextTouched = true; };
+    calcNext();
+  }
   const save = async (after) => {
     if (!f.reportValidity()) return;
     const v = readForm(f);
@@ -501,9 +546,11 @@ ROUTES.consult = (m, r) => {
     v.const.imc = w && h ? +(w / (h * h)).toFixed(1) : '';
     const data = Object.assign({}, c, v, { expositions: expos, ant, patientId: p.id });
     await Data.save('consult', data);
-    p.ant = ant; if (v.lieu) p.lieu = v.lieu;
+    if (isMT) { data.mt = true; p.trav = Object.assign({}, p.trav, { societeId: v.societeId || (p.trav || {}).societeId, posteId: v.posteId || (p.trav || {}).posteId }); }
+    p.ant = ant; if (v.lieu && !isMT) p.lieu = v.lieu;
     await Data.save('patient', p);
-    toast('Consultation enregistrée');
+    toast(isMT ? 'Visite enregistrée' : 'Consultation enregistrée');
+    if (after === 'apt') { if (!data.aptitude) toast('Pensez à cocher l’avis d’aptitude'); printSheet(aptSheet(data)); after = ''; }
     location.hash = after === 'ordo' ? `#/ordo/new?p=${p.id}&c=${data.id}` : after === 'bilan' ? `#/bilan/new?p=${p.id}&c=${data.id}` : after === 'certif' ? `#/certifs?p=${p.id}&c=${data.id}` : '#/patient/' + p.id;
   };
   f.onsubmit = (e) => { e.preventDefault(); save(); };
