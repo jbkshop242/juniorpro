@@ -214,6 +214,17 @@ const Sync = {
       const rows = await Sync.api('/rest/v1/jp_records?select=id,kind,payload,deleted,client_updated,updated_at&updated_at=gt.' + encodeURIComponent(since) + '&order=updated_at.asc&limit=500');
       for (const row of rows) {
         const loc = await recGet(row.id);
+        if (row.id === 'settings' && loc && loc.updated !== row.client_updated) {
+          // les réglages existent sur les deux appareils : on fusionne au lieu d'écraser
+          let remote; try { remote = await decryptWith(MK, row.payload); } catch (e) { continue; }
+          const local = (DB.get('settings') || {}).data || {};
+          const merged = row.client_updated > loc.updated ? { ...local, ...remote } : { ...remote, ...local };
+          const same = JSON.stringify(merged) === JSON.stringify(remote);
+          const upd = same ? row.client_updated : Math.max(loc.updated, row.client_updated) + 1;
+          await recPut({ id: 'settings', kind: 'settings', payload: same ? row.payload : await encryptWith(MK, merged), updated: upd, deleted: false, dirty: same ? 0 : 1 });
+          DB.set('settings', { id: 'settings', kind: 'settings', updated: upd, deleted: false, data: merged });
+          n++; continue;
+        }
         if (loc && (loc.updated > row.client_updated || (loc.updated === row.client_updated) || (loc.dirty && loc.updated >= row.client_updated))) continue;
         let data; try { data = await decryptWith(MK, row.payload); } catch (e) { continue; }
         await recPut({ id: row.id, kind: row.kind, payload: row.payload, updated: row.client_updated, deleted: row.deleted, dirty: 0 });

@@ -9,7 +9,7 @@ create table if not exists public.jp_profile (
 );
 
 create table if not exists public.jp_records (
-  id uuid primary key,
+  id text primary key,
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   kind text not null,
   payload text not null,
@@ -25,6 +25,7 @@ language plpgsql set search_path = '' as $$
 begin
   if tg_op = 'UPDATE' then
     if new.client_updated < old.client_updated then
+      old.updated_at := now();
       return old;
     end if;
     new.user_id := old.user_id;
