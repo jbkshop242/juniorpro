@@ -272,8 +272,8 @@ const NAV = [
   ['Général', [['accueil', 'Accueil'], ['agenda', 'Agenda']]],
   ['Médecine générale', [['patients', 'Dossiers patients'], ['ordo', 'Ordonnances'], ['certifs', 'Certificats'], ['bilan', 'Bilans']]],
   ['Médecine du travail', [['societes', 'Sociétés'], ['salaries', 'Salariés'], ['visites', 'Visites médicales'], ['atmp', 'Accidents & MP'], ['lieux', 'Visites des lieux']]],
-  ['Santé publique', [['sensib', 'Sensibilisations', 3], ['stats', 'Statistiques', 3], ['rapports', 'Rapports', 3]]],
-  ['Gestion', [['compta', 'Comptabilité', 3], ['reglages', 'Réglages']]],
+  ['Santé publique', [['sensib', 'Sensibilisations'], ['stats', 'Statistiques'], ['rapports', 'Rapports']]],
+  ['Gestion', [['compta', 'Comptabilité'], ['reglages', 'Réglages']]],
 ];
 let lastActivity = Date.now();
 async function enterApp(hash) {
@@ -349,9 +349,9 @@ ROUTES.accueil = async (m) => {
     <h2 class="gtitle">Médecine du travail</h2>
     <div class="tiles">${tile('#/societes', 'societes', 'Sociétés')}${tile('#/salaries', 'salaries', 'Salariés')}${tile('#/visites', 'visites', 'Visites médicales')}${tile('#/atmp', 'atmp', 'Accidents & maladies pro.')}${tile('#/lieux', 'lieux', 'Visites des lieux')}</div>
     <h2 class="gtitle">Santé publique</h2>
-    <div class="tiles">${soon('sensib', 'sensib')}${soon('stats', 'stats')}${soon('rapports', 'rapports')}</div>
+    <div class="tiles">${tile('#/sensib', 'sensib', 'Sensibilisations')}${tile('#/stats', 'stats', 'Statistiques')}${tile('#/rapports', 'rapports', 'Rapports')}</div>
     <h2 class="gtitle">Gestion</h2>
-    <div class="tiles">${soon('compta', 'compta')}${tile('#/reglages', 'reglages', 'Réglages, sauvegarde & synchro')}</div>
+    <div class="tiles">${tile('#/compta', 'compta', 'Comptabilité FCFA')}${tile('#/reglages', 'reglages', 'Réglages, sauvegarde & synchro')}</div>
     ${todo.length ? `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Aujourd’hui et à faire</h2><a class="btn sm" href="#/agenda">Agenda</a></div>${todo.join('')}</div>` : ''}
     ${today.length ? `<div class="card"><h2>Consultations du jour</h2>${consultTable(today)}</div>` : ''}`;
   const bk = $('#bk', m); if (bk) bk.onclick = async () => { const n = await Backup.exportFile(); toast(`Sauvegarde créée (${n} éléments). Rangez le fichier en lieu sûr.`); render(); };
@@ -793,7 +793,7 @@ ROUTES.reglages = async (m) => {
     <div class="card"><h2>Sécurité</h2>
       <div class="row">${F('Nouveau code (4 à 6 chiffres)', 'np1', '', 'id="np1" type="password" inputmode="numeric" maxlength="6"')}${F('Retapez le code', 'np2', '', 'id="np2" type="password" inputmode="numeric" maxlength="6"')}<button class="btn" id="pinChg">Changer le code</button></div>
       <div class="row" style="margin-top:12px">${FS('Verrouillage automatique après', 'lockMin', String(s.lockMin || 15), [['5', '5 minutes'], ['15', '15 minutes'], ['30', '30 minutes'], ['60', '1 heure']], 'id="lockMin"')}</div></div>
-    <p class="muted small">JuniorPro · version 1.0 (étape 1) · fonctionne hors ligne.</p>`;
+    <p class="muted small">JuniorPro · version 1.3 (étapes 1 à 3) · fonctionne hors ligne.</p>`;
   $('#hf').onsubmit = async (e) => { e.preventDefault(); await Data.saveSettings(readForm(e.target)); toast('En-tête enregistré'); };
   $('#cachetF').onchange = async (e) => {
     const file = e.target.files[0]; if (!file) return;
